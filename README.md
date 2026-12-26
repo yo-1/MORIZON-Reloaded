@@ -8,19 +8,19 @@ MORIZON Reloadedは、林業の収益性と山地災害リスクの両面から�
 
 林野庁の委託事業を通じて開発・公開された森林ゾーニング支援ツール「もりぞん（MORIZON）」を基礎として、現行QGISで利用できるよう互換性対応を行っています。原版の分析ロジック、計算体系および判定条件を原則として維持し、利用できなくなった処理基盤やAPIを再実装しています。
 
-MORIZON Reloadedは、原版を基礎として和田陽一が個人的な技術的取組として作成・維持する、独立した非公式の互換性対応版です。日本森林技術協会または林野庁による公式改修版、公式リリース、保証もしくはサポート対象ではありません。
+MORIZON Reloadedは、原版を基礎としてyo-1が個人的な技術的取組として作成・維持する、独立した非公式の互換性対応版です。日本森林技術協会または林野庁による公式改修版、公式リリース、保証もしくはサポート対象ではありません。
 
 全国のDEMを活用した森林ゾーニングの利活用事例として、森林情報オープン化検討委員会その他の説明・研修等で紹介できます。将来的な公式採用、管理主体への移管または組織的な継続開発については、関係者間で別途協議するものとします。
 
 ## 対象環境
 
-- QGIS 3.44.x Solothurn
+- QGIS 3.44.x Solothurn／QGIS 4.x（4.xはWindows実機検証待ち。検証完了まで `metadata.txt` の対応上限は3.99のまま）
 - Windows
 - QGIS同梱Python 3.12系
 - QGIS Processing、GDAL、NumPy、matplotlib
 - 「集材作業効率」の標準地形処理および「保全対象を含む流域」の作成では、QGISで利用可能なGRASS Providerが必要です。
 
-`metadata.txt`の最小QGIS版は3.44です。公開前の主試験環境はQGIS 3.44.xであり、他のQGIS版での動作は保証していません。**実機での動作確認を行った環境は、Windows + QGIS 3.44（Python 3.12.15）のみです。**
+`metadata.txt`の最小QGIS版は3.44です。v2.4.0でQGIS 4.x（Qt6）対応を入れ、Linux上のQGIS 3.44.14／4.2.3で読み込みと画面表示を確認しています。**Windows実機での動作確認を行った環境は、現時点ではWindows + QGIS 3.44（Python 3.12.15）のみで、Windows + QGIS 4.xは検証待ちです。**
 
 v2.3.2／v2.3.3のプラグインコードには、Python 3.12で追加された構文（PEP 701、f-string内の同種引用符・複数行にわたる式）を使用しているファイルがあり、**Python 3.11以下では読み込み時に構文エラーになります**（確認済み）。QGISが実際に使用するPythonの版はOS・配布形態によって異なるため、**「QGIS 3.40系だから非対応」とは判断できません**。実際にPython 3.11以下と組み合わさる場合にのみ構文エラーになります（例: GitHub Actions上のDebian trixie向けQGIS 3.40.6パッケージはPython 3.13を使用しており、本プラグインの読み込みに成功することを確認しています）。お使いの環境のPython版が不明な場合は、QGISのPythonコンソールで`import sys; print(sys.version)`を実行して確認してください（詳細は開発リポジトリの`docs/OPEN_ISSUES.md` O-37）。
 
@@ -86,7 +86,7 @@ ZIP内部のプラグインフォルダ名は、原版との互換性維持の�
 - 旧ProcessingアルゴリズムIDおよびProvider構成への対応
 - SAGA/GRASS依存処理の現行QGIS、GDAL、NumPy等による安定化
 - 一時ファイル、Windowsファイルロックおよび再実行への対応
-- 入出力レイヤの自動設定とQGIS 3.44向けUI調整
+- 入出力レイヤの自動設定とUI調整（QGIS 3.44／4.x両対応）
 
 これらは実装基盤の互換性対応であり、森林ゾーニング手法を新たに設計するものではありません。
 
@@ -103,7 +103,7 @@ ZIP内部のプラグインフォルダ名は、原版との互換性維持の�
 - Original project: MORIZON
 - Compatibility port: MORIZON Reloaded
 - Original implementation: MIERUNE Inc.（原版ソースに記載）
-- Development and Reloaded modifications: Yoichi Wada（個人的な技術的取組）
+- Development and Reloaded modifications: yo-1（個人的な技術的取組）
 - Official Japan Forest Technology Association / Forestry Agency modification: No
 - Future official adoption or transfer: Subject to separate consultation
 
@@ -120,3 +120,13 @@ ZIP内部のプラグインフォルダ名は、原版との互換性維持の�
 - 不具合報告: https://github.com/yo-1/MORIZON-Reloaded/issues
 - 変更履歴: `CHANGELOG.md`
 - 著作権・帰属: `NOTICE`
+
+## 次の段階へ：Morizon Next
+
+本プラグインは、公式マニュアルの手順どおりに進めるための再実装です。データの自動取得（DEM・地位指数・建物・道路）、作業システムの編集、解析の保存・再開など、さらに進んだ使い方をしたい場合は、独立した継続開発版である [Morizon Next](https://plugins.qgis.org/plugins/morizon_next/)（政井秀治氏）もあります。まず本プラグインで公式手順に慣れ、必要に応じてNextへ進む使い方を想定しています。
+
+## 支援について
+
+このプラグインは個人で開発・公開しています。役に立ったと感じたら、[GitHub Sponsors](https://github.com/sponsors/yo-1) からの任意の支援をいただけると励みになります。支援の有無で機能やサポートに差はありません。
+
+Support: This plugin is developed and maintained by an individual. If it helps your work, a voluntary contribution via [GitHub Sponsors](https://github.com/sponsors/yo-1) is welcome. Support does not affect features or support priority.

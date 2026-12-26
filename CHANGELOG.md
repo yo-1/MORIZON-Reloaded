@@ -8,6 +8,27 @@ entry are the internal diagnostic-build history that led up to the
 none of those builds were released independently; `2.3.0` supersedes all
 of them.
 
+## 2.4.0 (unreleased; Windows QGIS 4.x verification pending)
+
+- QGIS 4.x (Qt6) compatibility, keeping QGIS 3.44 support in the same
+  package. The main dialog no longer fails to open on Qt6: a
+  `QFileDialog::DontResolveSymlinks` option that Qt6 cannot resolve from
+  the .ui file (and whose scoped spelling Qt5 cannot resolve either) is
+  now set from code as `QFileDialog.Option.DontResolveSymlinks`, which
+  both Qt5 and Qt6 accept.
+- The statistics dialog uses matplotlib's neutral `backend_qtagg`
+  instead of `backend_qt5agg`; aggregate field definitions use
+  `QMetaType.Type.Double` instead of `QVariant.Double`. No analysis
+  formulas, thresholds, NoData rules, or output names were changed.
+- metadata: author unified to `yo-1`, description/about updated for
+  QGIS 3.44/4.x, Morizon Next guidance and a support link added.
+  Copyright headers keep the real name, by the author's decision.
+- Verified on Linux with QGIS 3.44.14 and 4.2.3 (all modules import,
+  all four dialogs load, the aggregate file widget accepts the scoped
+  option). Windows QGIS 4.x verification is still pending, so
+  `qgisMaximumVersion` remains 3.99 until that check passes; only then
+  will it be raised to 4.99 for submission.
+
 ## 2.3.5 (2026-11-09)
 
 - Packaging/security-scan fix only; no analysis change. Version 2.3.4

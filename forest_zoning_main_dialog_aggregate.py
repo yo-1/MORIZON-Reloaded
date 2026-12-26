@@ -42,6 +42,11 @@ class ForestZoningMainDialogAggregate:
             QgsMapLayerProxyModel.Filter.VectorLayer
         )
         self.main.aggregateRunButton.clicked.connect(self.run_aggregate)
+        # Qt6では.ui内のQFileDialog::DontResolveSymlinksが解決できないため、
+        # スコープ付き表記でコード側から設定する（3.44でも同じ表記が通る）。
+        self.main.aggregateOutputDirFileWidget.setOptions(
+            QFileDialog.Option.DontResolveSymlinks
+        )
         self.main.aggregateOutputDirFileWidget.setFilter("*.shp")
         filename = OUTPUT_AGGREGATE.get("FILE_NAME")
         self.main.aggregateOutputDirFileWidget.setDefaultRoot(
