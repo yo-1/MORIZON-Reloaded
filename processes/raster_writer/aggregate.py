@@ -4,7 +4,7 @@
 # Licensed under the GNU General Public License version 3.
 # SPDX-License-Identifier: GPL-3.0-only
 
-from qgis.PyQt.QtCore import QVariant
+from qgis.PyQt.QtCore import QMetaType
 from qgis.core import (
     Qgis,
     QgsExpression,
@@ -94,12 +94,12 @@ def generate(
         )
     vlayer.dataProvider().addAttributes(
         [
-            QgsField(name="ratio_1", type=QVariant.Double, len=6, prec=3),
-            QgsField(name="ratio_2", type=QVariant.Double, len=6, prec=3),
-            QgsField(name="ratio_3", type=QVariant.Double, len=6, prec=3),
-            QgsField(name="ratio_4", type=QVariant.Double, len=6, prec=3),
-            QgsField(name="count_1_4", type=QVariant.Double, len=6, prec=3),
-            QgsField(name="ratio_1_4", type=QVariant.Double, len=6, prec=3),
+            QgsField(name="ratio_1", type=QMetaType.Type.Double, len=6, prec=3),
+            QgsField(name="ratio_2", type=QMetaType.Type.Double, len=6, prec=3),
+            QgsField(name="ratio_3", type=QMetaType.Type.Double, len=6, prec=3),
+            QgsField(name="ratio_4", type=QMetaType.Type.Double, len=6, prec=3),
+            QgsField(name="count_1_4", type=QMetaType.Type.Double, len=6, prec=3),
+            QgsField(name="ratio_1_4", type=QMetaType.Type.Double, len=6, prec=3),
         ]
     )
     vlayer.updateFields()

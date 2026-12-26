@@ -9,7 +9,7 @@ import os
 from osgeo import gdal
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
 # QGIS-API
 from qgis.PyQt import uic

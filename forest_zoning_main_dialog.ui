@@ -1755,9 +1755,6 @@
            <property name="storageMode">
             <enum>QgsFileWidget::SaveFile</enum>
            </property>
-           <property name="options">
-            <set>QFileDialog::DontResolveSymlinks</set>
-           </property>
           </widget>
          </item>
         </layout>
