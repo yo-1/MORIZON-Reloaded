@@ -1,0 +1,23 @@
+{
+  "_comment": "AI協働共通ルール（Google Drive 00_共通運用）を Claude Code の hooks から参照するための設定。正本は Drive 側であり、このファイルは正本の所在と機械検査の条件だけを持つ。正本が改版されたら、このファイルを更新するコミットで追従する（和田さんの承認が必要な変更は policy 節）。",
+  "checked_at": "2027-01-01 JST",
+  "self_name": "code",
+  "official_names": ["ai", "code", "gpt", "work", "codex", "muse", "copilot"],
+  "drive": {
+    "common_folder": {"name": "00_共通運用", "id": "1gF3HA9Pwab7TnaAEvX3WREkFHhRhoGFT"},
+    "start_documents": [
+      {"name": "00_はじめに.md", "id": "1JevvUeVBlm0dE-hKj1WLLzMJlSkCwGFkGrz4i0KmZc8"},
+      {"name": "AI協働共通ルール_20261027-2038.md（第7版・正式版・現行）", "id": "1CHYfwjlSJaiIlOQklLPWv6-cOmXBpsajRvT25BRMGP0"},
+      {"name": "INDEX_ハブ全体一覧_20261027-2044.md（第11版）", "id": "1qixKOpTfmhCzFmAssj1umK9nQ8Dp26y1"}
+    ],
+    "project_folder": {"name": "MORIZON_AI連絡", "id": "1weDUyU_8e-nFnMkVcEcXD4YYTSV2k5ci"},
+    "unapproved_drafts_note": "第8版案（AI協働共通ルール_第8版_改定案_*）は未承認。現行ルールとして適用しない。"
+  },
+  "wording_rules_source": {"name": "AI間の指示・返事の言葉の使い分け", "id": "1WmhD9a95zAhR22n2Krx88CY1ckyDyKdF8mO1-0y9d5s"},
+  "policy": {
+    "_comment": "drive_new_markdown_delegated を true にするのは、和田さんが「指定AI連絡フォルダへの新規Markdown保存の事前委任」を明示承認したときだけ。false の間は、条件を満たす保存でもユーザー確認（ask）になる。",
+    "drive_new_markdown_delegated": false,
+    "drive_writable_parent_ids": ["1weDUyU_8e-nFnMkVcEcXD4YYTSV2k5ci"],
+    "protected_branches": ["main", "master"]
+  }
+}

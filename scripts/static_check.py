@@ -15,6 +15,7 @@ PLUGIN = ROOT
 # alongside non-plugin directories (docs, scripts, prompts, ...). These are
 # excluded from plugin-content checks and from the distribution ZIP.
 EXCLUDED_TOP_LEVEL = {
+    ".claude",
     ".git",
     ".github",
     ".gitignore",

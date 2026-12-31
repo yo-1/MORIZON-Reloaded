@@ -14,6 +14,7 @@ DIST = ROOT / "dist"
 # documentation/tooling, not plugin content, and must not ship in the
 # distribution ZIP.
 EXCLUDED_TOP_LEVEL = {
+    ".claude",
     ".git",
     ".github",
     ".gitignore",

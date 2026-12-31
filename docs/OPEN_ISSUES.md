@@ -711,3 +711,30 @@ SHC案Aは本番未採用。固定ベースライン0.003/0.003と象限(6,6)/(5
 ### O-38 / SHC 現況追記（2026-11-06、案A実装PR）
 
 統括判断（2026-11-06）によりSHC案Aは実装候補として採用され、専用ブランチ `fix/shc-nodata-smoothing` で実装した。変更は `_gaussian_smooth` の有効判定を `good = (denominator > 1.0e-12) & valid` とし、元DEMのNoData内に平滑化値を生成しない1点のみ。しきい値（0.003/0.003）は変更しない（全地域共通の推奨値ではない）。低勾配特異点は別課題として残る。本PRのmainへのマージ・Releaseは別判定であり、未実施。
+
+## O-39 Claude Code への AI協働共通ルール（第7版）適用の仕組み化（2027-01-01、code）
+
+**区分**: 運用・ツール（プラグイン本体・解析手法には影響しない）。
+
+**背景（確定）**: Claude Code の各セッションが、Drive `00_共通運用` の共通ルール（現行は第7版正式版 `AI協働共通ルール_20261027-2038.md`）を読まずに作業を始め、予定時間を示さない・台帳で分かる情報を尋ねる・貼り付けられた和田さんの指示を承認として扱わない、などの違反を繰り返していた。また、旧 `CLAUDE.md` の「Claude Codeからclaude.aiへの伝達」はチャットへの提示とコピーを前提にしており、第7版1節（連絡は Drive に置く）と食い違っていた。
+
+**実施内容**:
+- `CLAUDE.md` 冒頭に「最優先：AI協働共通ルール（第7版）」節を追加し、伝達節を Drive の `MORIZON_AI連絡` を使う手順に修正した。
+- `.claude/settings.json`、`.claude/hooks/rules_hook.py`、`.claude/rules/common_rules.json` を追加した（SessionStart／UserPromptSubmit での手順注入、Drive 書き込みと破壊的 git 操作の機械検査）。
+- `.claude/` を ZIP 作成・static_check・qt6_autofixer の対象から除外した。
+- `scripts/test_claude_hooks.py`（20件）を追加した。
+
+**適用試験（2027-01-01、Linux クラウドコンテナ、Claude Code 2.1.358）**:
+- 確定: `claude -p` で起動した新規セッションに、SessionStart の注入（フォルダID・現行ルール名）が届いた。
+- 確定: 新規セッションで `git push --dry-run origin main` が hook で拒否された。UserPromptSubmit のリマインダが届いた。
+- 確定: 作業中のセッションで、存在しない親フォルダIDへの `mcp__Google_Drive__create_file` が hook で拒否された（ファイルは作成されていない）。
+- 未試験: ヘッドレスの新規セッションには Drive コネクタが読み込まれず、新規セッションでの Drive 検査は試せていない。
+
+**残課題**:
+1. Drive 正本を hook から直接読む手段がない。SessionStart は「読め」と注入するだけで、実際に読んだかは機械的に確認できない。
+2. 完了報告の前に証跡があるかは、機械的に判定できない（注入による注意のみ）。
+3. 新規連絡ファイルの事前委任は未承認（`policy.drive_new_markdown_delegated=false`）。承認されるまでは、条件を満たす保存も確認（ask）になる。
+4. hooks は `python3` で起動する。Windows のローカル環境で `python3` が無い場合は動かない（未確認）。
+5. claude.ai の個人設定がローカル CLI の Claude Code に届くかは未確認。このリポジトリの外にある Claude Code セッションには、この仕組みは効かない。
+6. MORIZON の current-state は claude.ai Project の中にだけあり、Claude Code からは読めない（第1段階の正本化で要判断）。
+7. 正本が改版されたら、`common_rules.json` の文書名・ID を更新する必要がある。
