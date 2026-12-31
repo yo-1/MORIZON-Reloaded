@@ -31,7 +31,7 @@
 | PostToolUse（Drive 新規作成） | 読み戻し照合の指示を注入 | 注入のみ |
 | PreToolUse（Bash） | force push・`reset --hard`・`clean -f`・`branch -D` は確認を要求。保護ブランチへの push は拒否。push 前に `scripts/static_check.py` を実行し、失敗なら拒否 | 強制 |
 
-hooks は `python3` で動く（標準ライブラリのみ）。テストは `python3 scripts/test_claude_hooks.py`。
+hooks は `.claude/hooks/run.sh` が python3／python／py の順で Python を探して起動する（標準ライブラリのみ）。テストは `python3 scripts/test_claude_hooks.py`。
 
 ## Mission
 

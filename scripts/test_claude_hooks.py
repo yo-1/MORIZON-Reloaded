@@ -8,9 +8,12 @@ command line or output schema is caught without running Claude Code.
 import datetime as dt
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 sys.dont_write_bytecode = True
 
@@ -168,6 +171,36 @@ class CliTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30, check=False)
         payload = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(payload["permissionDecision"], "ask")
+
+
+@unittest.skipIf(os.name == "nt" or not shutil.which("sh"), "POSIX sh wrapper test")
+class WrapperTests(unittest.TestCase):
+    EVENT = json.dumps({"tool_name": CREATE, "tool_input": {"title": GOOD_TITLE}})
+
+    def run_wrapper(self, env=None):
+        result = subprocess.run(
+            [shutil.which("sh") or "sh", str(ROOT / ".claude/hooks/run.sh"), "pre-drive"], input=self.EVENT,
+            capture_output=True, text=True, timeout=30, check=False, env=env,
+        )
+        return result.returncode, result.stdout
+
+    def test_wrapper_passes_decision_through(self):
+        code, out = self.run_wrapper()
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_wrapper_falls_back_to_python_when_python3_is_missing(self):
+        with tempfile.TemporaryDirectory() as bin_dir:
+            os.symlink(sys.executable, os.path.join(bin_dir, "python"))
+            os.symlink(shutil.which("dirname"), os.path.join(bin_dir, "dirname"))
+            code, out = self.run_wrapper(env={"PATH": bin_dir})
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_settings_use_wrapper(self):
+        settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+        self.assertNotIn("python3 ", settings)
+        self.assertEqual(settings.count(".claude/hooks/run.sh"), 5)
 
 
 if __name__ == "__main__":

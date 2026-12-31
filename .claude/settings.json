@@ -3,14 +3,14 @@
     "SessionStart": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_hook.py\" session-start", "timeout": 60}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" session-start", "timeout": 60}
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_hook.py\" user-prompt", "timeout": 10}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" user-prompt", "timeout": 10}
         ]
       }
     ],
@@ -18,13 +18,13 @@
       {
         "matcher": "mcp__.*[Gg]oogle_?[Dd]rive.*",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_hook.py\" pre-drive", "timeout": 10}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" pre-drive", "timeout": 10}
         ]
       },
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_hook.py\" pre-bash", "timeout": 150}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" pre-bash", "timeout": 150}
         ]
       }
     ],
@@ -32,7 +32,7 @@
       {
         "matcher": "mcp__.*[Gg]oogle_?[Dd]rive.*__create_file",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/rules_hook.py\" post-drive-write", "timeout": 10}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" post-drive-write", "timeout": 10}
         ]
       }
     ]

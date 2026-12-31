@@ -734,7 +734,7 @@ SHC案Aは本番未採用。固定ベースライン0.003/0.003と象限(6,6)/(5
 1. Drive 正本を hook から直接読む手段がない。SessionStart は「読め」と注入するだけで、実際に読んだかは機械的に確認できない。
 2. 完了報告の前に証跡があるかは、機械的に判定できない（注入による注意のみ）。
 3. 新規連絡ファイルの事前委任は未承認（`policy.drive_new_markdown_delegated=false`）。承認されるまでは、条件を満たす保存も確認（ask）になる。
-4. hooks は `python3` で起動する。Windows のローカル環境で `python3` が無い場合は動かない（未確認）。
+4. hooks は `run.sh` が python3／python／py の順で起動する（2027-01-01 対応）。Windows の Git Bash 上で実際に動くかは未確認。
 5. claude.ai の個人設定がローカル CLI の Claude Code に届くかは未確認。このリポジトリの外にある Claude Code セッションには、この仕組みは効かない。
 6. MORIZON の current-state は claude.ai Project の中にだけあり、Claude Code からは読めない（第1段階の正本化で要判断）。
 7. 正本が改版されたら、`common_rules.json` の文書名・ID を更新する必要がある。
