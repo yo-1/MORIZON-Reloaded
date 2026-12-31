@@ -17,7 +17,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Edit|Write|NotebookEdit|Bash|mcp__Google_Drive__.*|mcp__github__.*)$",
+        "matcher": "^(Edit|Write|NotebookEdit|Bash|mcp__github__.*|mcp__(Google_Drive|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__.*)$",
         "hooks": [
           {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py pre-tool", "timeout": 30}
         ]
@@ -25,7 +25,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^mcp__Google_Drive__(read_file_content|download_file_content|create_file)$",
+        "matcher": "^mcp__(Google_Drive|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__(read_file_content|download_file_content|create_file)$",
         "hooks": [
           {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py post-tool", "timeout": 20}
         ]

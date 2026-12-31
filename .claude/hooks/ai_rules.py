@@ -54,6 +54,24 @@ DRIVE_FORBIDDEN = {
     "mcp__Google_Drive__trash_file": "ファイルの削除",
     "mcp__Google_Drive__share_file": "共有設定の変更",
 }
+# The Drive connector's server segment is "Google_Drive" in some sessions and a
+# UUID in others (observed in a fresh cloud session, 2027-01-01). Map both to
+# the canonical name. Only these two server shapes are accepted so that other
+# connectors with a same-named tool (Dropbox has create_file) are not mistaken
+# for Drive.
+DRIVE_SERVER = re.compile(
+    r"^mcp__(?:Google_Drive|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__"
+    r"(read_file_content|download_file_content|create_file|update_file|trash_file|"
+    r"share_file|copy_file|search_files|get_file_metadata|list_recent_files|"
+    r"get_file_permissions)$"
+)
+
+
+def canonical_tool(name: str) -> str:
+    m = DRIVE_SERVER.match(name or "")
+    return f"mcp__Google_Drive__{m.group(1)}" if m else (name or "")
+
+
 EDIT_TOOLS = {"Edit", "Write", "NotebookEdit"}
 GITHUB_ASK = re.compile(r"^mcp__github__(merge_pull_request|create_release|delete_)")
 GITHUB_WRITE = re.compile(
@@ -329,7 +347,7 @@ def prompt(data: dict) -> None:
 def pre_tool(data: dict) -> None:
     config = load_config()
     sid = data.get("session_id", "")
-    tool = data.get("tool_name", "")
+    tool = canonical_tool(data.get("tool_name", ""))
     tinput = data.get("tool_input") or {}
     state = load_state(sid)
 
@@ -412,7 +430,7 @@ def check_drive_create(tinput: dict) -> str | None:
 
 def post_tool(data: dict) -> None:
     sid = data.get("session_id", "")
-    tool = data.get("tool_name", "")
+    tool = canonical_tool(data.get("tool_name", ""))
     tinput = data.get("tool_input") or {}
     text = response_text(data.get("tool_response"))
     state = load_state(sid)
@@ -477,7 +495,7 @@ def turn_tool_uses(transcript_path: str) -> list[dict]:
         elif role == "assistant" and isinstance(content, list):
             for c in content:
                 if isinstance(c, dict) and c.get("type") == "tool_use":
-                    uses.append({"name": c.get("name", ""), "input": c.get("input") or {}})
+                    uses.append({"name": canonical_tool(c.get("name", "")), "input": c.get("input") or {}})
     return uses
 
 

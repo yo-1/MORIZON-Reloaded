@@ -79,6 +79,19 @@ class HookTests(unittest.TestCase):
         self.read_rules("参考メモ_20270101-0020_AI協働共通ルール第8版.md")
         self.assertEqual(decision(self.pre("Write", {"file_path": "a"})), "deny")
 
+    def test_uuid_named_drive_connector(self):
+        uuid = "4271f9c6-7613-43e8-8667-41135e3ec19e"
+        self.assertEqual(decision(self.pre("Write", {"file_path": "a"})), "deny")
+        run("post-tool", {"session_id": self.sid, "tool_name": f"mcp__{uuid}__read_file_content",
+                          "tool_input": {"fileId": "x" * 30},
+                          "tool_response": {"title": "AI協働共通ルール_20261027-2038.md"}}, self.state)
+        self.assertIsNone(decision(self.pre("Write", {"file_path": "a"})))
+        self.assertEqual(decision(self.pre(f"mcp__{uuid}__trash_file", {"fileId": "x"})), "deny")
+        self.assertEqual(decision(self.pre(f"mcp__{uuid}__create_file",
+                                           {"title": "x.md", "parentId": FOLDER})), "deny")
+        # A same-named tool on another connector is not treated as Drive.
+        self.assertIsNone(decision(self.pre("mcp__Dropbox__create_file", {"path": "/x"})))
+
     def test_reads_are_not_gated(self):
         self.assertIsNone(decision(self.pre("Bash", {"command": "git status"})))
         self.assertIsNone(decision(self.pre("mcp__Google_Drive__search_files", {"query": "x"})))
