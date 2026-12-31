@@ -229,15 +229,55 @@ def forbidden_hits(text: str, config: dict) -> list[str]:
     return hits
 
 
-def staged_added_lines(cwd: str) -> str:
+def git_output(cwd: str, *args: str) -> str:
     try:
-        out = subprocess.run(
-            ["git", "diff", "--cached", "--no-color", "-U0"],
-            cwd=cwd or None, capture_output=True, text=True, timeout=20,
-            encoding="utf-8", errors="replace",
+        return subprocess.run(
+            ["git", *args], cwd=cwd or None, capture_output=True, text=True,
+            timeout=20, encoding="utf-8", errors="replace",
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def is_hook_file(path: str) -> bool:
+    # The hook's own config and tests contain the forbidden patterns on
+    # purpose (as patterns and as test inputs).
+    return "/.claude/hooks/" in "/" + path.lstrip("ab/")
+
+
+def staged_added_lines(cwd: str) -> str:
+    return added_lines(git_output(cwd, "diff", "--cached", "--no-color", "-U0"))
+
+
+UNTRACKED_LIMIT = 2 * 1024 * 1024
+
+
+def pending_commit_text(cwd: str) -> str:
+    """Everything a `git commit -a` or `git add ... && git commit` may include.
+
+    The PreToolUse hook runs before the command, so the index does not yet
+    hold what `-a` or a preceding `git add` will stage. Scan tracked changes
+    against HEAD and the contents of untracked, non-ignored files instead.
+    """
+    parts = [added_lines(git_output(cwd, "diff", "HEAD", "--no-color", "-U0"))]
+    total = 0
+    for name in git_output(cwd, "ls-files", "--others", "--exclude-standard").splitlines():
+        if is_hook_file("/" + name):
+            continue
+        path = os.path.join(cwd or os.getcwd(), name)
+        try:
+            size = os.path.getsize(path)
+            if total + size > UNTRACKED_LIMIT:
+                break
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                parts.append(handle.read())
+            total += size
+        except OSError:
+            continue
+    return "\n".join(parts)
+
+
+def added_lines(out: str) -> str:
     lines = []
     current = ""
     for line in out.splitlines():
@@ -245,9 +285,7 @@ def staged_added_lines(cwd: str) -> str:
             current = line[4:]
             continue
         if line.startswith("+") and not line.startswith("+++"):
-            # The hook's own config and tests contain the forbidden patterns
-            # on purpose (as patterns and as test inputs).
-            if "/.claude/hooks/" in "/" + current.lstrip("ab/"):
+            if is_hook_file(current):
                 continue
             lines.append(line[1:])
     return "\n".join(lines)
@@ -276,18 +314,53 @@ def commit_message_text(command: str) -> str:
     return "\n".join(parts)
 
 
+PROTECTED_BRANCHES = {"main", "master"}
+PUSH_ARGS = re.compile(GIT + r"push\b([^|;&\n]*)")
+COMMIT_ALL = re.compile(GIT + r"commit\b[^|;&\n]*(\s--all\b|\s-[A-Za-z]*a[A-Za-z]*\b)")
+
+
+def repo_dir_of(command: str, cwd: str) -> str:
+    target = re.search(r"\bgit\s+-C\s+(\"[^\"]+\"|'[^']+'|\S+)", command)
+    if target:
+        return os.path.join(cwd or os.getcwd(), target.group(1).strip("\"'"))
+    return cwd
+
+
+def implicit_push_to_protected(command: str, cwd: str) -> bool:
+    """True when a push without an explicit destination would update main.
+
+    `git push`, `git push origin` and `git push origin HEAD` send the current
+    branch to its upstream, so the literal-name check does not see them.
+    """
+    for m in PUSH_ARGS.finditer(command):
+        args = [a for a in m.group(1).split() if not a.startswith("-")]
+        refspecs = args[1:]
+        if refspecs and any(r not in ("HEAD", "@") for r in refspecs):
+            continue
+        repo = repo_dir_of(command, cwd)
+        branch = git_output(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        upstream = git_output(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").strip()
+        names = {branch, upstream.split("/", 1)[-1] if upstream else ""}
+        if names & PROTECTED_BRANCHES:
+            return True
+    return False
+
+
 def check_bash(command: str, cwd: str, config: dict):
     full_command = command
     command = strip_heredocs(command)
     for pattern, reason in GIT_REWRITE:
         if pattern.search(command):
             return ("deny", reason)
+    if implicit_push_to_protected(command, cwd):
+        return ("deny", "現在のブランチ（またはその upstream）が main です。main への直接 push は禁止です"
+                "（作業ブランチと PR を使う）。")
     if re.search(GIT + r"commit\b", command):
-        target = re.search(r"\bgit\s+-C\s+(\"[^\"]+\"|'[^']+'|\S+)", command)
-        repo_dir = cwd
-        if target:
-            repo_dir = os.path.join(cwd or os.getcwd(), target.group(1).strip("\"'"))
-        hits = forbidden_hits(staged_added_lines(repo_dir), config)
+        repo_dir = repo_dir_of(command, cwd)
+        text = staged_added_lines(repo_dir)
+        if COMMIT_ALL.search(command) or re.search(GIT + r"add\b", command):
+            text += "\n" + pending_commit_text(repo_dir)
+        hits = forbidden_hits(text, config)
         message_hits = forbidden_hits(commit_message_text(full_command), config)
         if hits or message_hits:
             return ("deny", "コミットに公開リポジトリへ書かない内容が含まれています: "
@@ -356,27 +429,31 @@ def pre_tool(data: dict) -> None:
              "変更は新しいファイルとして作ってください。指示がある場合は、利用者に操作を依頼してください。")
         return
 
+    # An "ask" (merge, release, tag) is only raised after every mandatory
+    # check below has passed, so approving it cannot skip them.
+    ask_reason = None
     is_write = False
     if tool in EDIT_TOOLS:
         is_write = True
     elif tool == "Bash":
         command = str(tinput.get("command", ""))
         result = check_bash(command, data.get("cwd", ""), config)
-        if result:
-            (deny if result[0] == "deny" else ask)(result[1])
+        if result and result[0] == "deny":
+            deny(result[1])
             return
-        is_write = bool(WRITE_COMMAND.search(command))
+        if result:
+            ask_reason = result[1]
+        is_write = bool(result) or bool(WRITE_COMMAND.search(command))
     elif tool == DRIVE_CREATE:
         is_write = True
-    elif GITHUB_ASK.match(tool):
-        ask("マージ・Release・削除は利用者の個別の承認が必要です。")
-        return
-    elif GITHUB_WRITE.match(tool):
+    elif GITHUB_ASK.match(tool) or GITHUB_WRITE.match(tool):
         is_write = True
         hits = forbidden_hits(json.dumps(tinput, ensure_ascii=False), config)
         if hits:
             deny("GitHub に送る内容に公開リポジトリへ書かない内容が含まれています: " + ", ".join(hits) + "。")
             return
+        if GITHUB_ASK.match(tool):
+            ask_reason = "マージ・Release・削除は利用者の個別の承認が必要です。"
 
     if not is_write:
         return
@@ -393,6 +470,9 @@ def pre_tool(data: dict) -> None:
         if problem:
             deny(problem)
             return
+
+    if ask_reason:
+        ask(ask_reason)
 
 
 def check_drive_create(tinput: dict) -> str | None:
@@ -508,16 +588,17 @@ def stop(data: dict) -> None:
             if u["name"] not in REPORT_EXEMPT_TOOLS]
     if not uses:
         return
-    created = [u for u in uses if u["name"] == DRIVE_CREATE]
-    if not created:
+    # Count only creations the PostToolUse hook recorded as successful: a
+    # denied or failed create_file still appears in the transcript.
+    turn = int(state.get("turn", 0))
+    saved = [r for r in state.get("reports", []) if r.get("turn") == turn]
+    if not saved:
         emit({"decision": "block", "reason": (
-            "共通ルールの検査: このターンでは作業（ツールの実行）がありましたが、Drive への報告の保存がありません。"
+            "共通ルールの検査: このターンでは作業（ツールの実行）がありましたが、Drive への報告の保存（成功したもの）がありません。"
             "報告・状況確認・作業結果は、指示がなくても先に事業の連絡フォルダへ新しいファイルとして保存し、"
             "読み戻して確認してから伝えてください。報告に当たらない短い応答であれば、その旨を一言添えて終えて構いません。")})
         return
-    turn = int(state.get("turn", 0))
-    unread = [r["title"] for r in state.get("reports", [])
-              if r.get("turn") == turn and not r.get("read_back")]
+    unread = [r["title"] for r in saved if not r.get("read_back")]
     if unread:
         emit({"decision": "block", "reason": (
             "共通ルール 6 の検査: 保存したファイルの読み戻しが済んでいません: " + "、".join(unread)

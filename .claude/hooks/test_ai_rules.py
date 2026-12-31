@@ -173,7 +173,61 @@ class HookTests(unittest.TestCase):
             self.assertEqual(decision(self.pre(
                 "Bash", {"command": f"git -C {repo} commit -m x"}, cwd=os.getcwd())), "deny")
 
+    def make_repo(self, root: str, branch: str = "main") -> str:
+        def git(*args, cwd):
+            subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+        remote, work = os.path.join(root, "r.git"), os.path.join(root, "w")
+        git("init", "-q", "--bare", remote, cwd=root)
+        git("init", "-q", work, cwd=root)
+        git("config", "user.email", "t@example.invalid", cwd=work)
+        git("config", "user.name", "t", cwd=work)
+        Path(work, "a").write_text("a\n", encoding="utf-8")
+        git("add", "a", cwd=work)
+        git("commit", "-qm", "a", cwd=work)
+        git("branch", "-M", branch, cwd=work)
+        git("remote", "add", "origin", remote, cwd=work)
+        git("push", "-q", "-u", "origin", branch, cwd=work)
+        return work
+
+    def test_implicit_push_on_main_denied(self):  # Codex review, PR #34
+        self.read_rules()
+        with tempfile.TemporaryDirectory() as root:
+            work = self.make_repo(root, "main")
+            for cmd in ("git push", "git push origin", "git push origin HEAD", "git push -u origin"):
+                self.assertEqual(decision(self.pre("Bash", {"command": cmd}, cwd=work)), "deny", cmd)
+            self.assertIsNone(decision(self.pre("Bash", {"command": "git push origin HEAD:feature"}, cwd=work)))
+        with tempfile.TemporaryDirectory() as root:
+            work = self.make_repo(root, "feature")
+            self.assertIsNone(decision(self.pre("Bash", {"command": "git push"}, cwd=work)))
+
+    def test_commit_all_and_add_then_commit_scan_pending_content(self):  # Codex review, PR #34
+        self.read_rules()
+        with tempfile.TemporaryDirectory() as root:
+            work = self.make_repo(root, "feature")
+            Path(work, "a").write_text("a\nFoo_AI連絡\n", encoding="utf-8")
+            for cmd in ("git commit -am update", "git commit --all -m update",
+                        "git add a && git commit -m update"):
+                self.assertEqual(decision(self.pre("Bash", {"command": cmd}, cwd=work)), "deny", cmd)
+            self.assertIsNone(decision(self.pre("Bash", {"command": "git commit -m update"}, cwd=work)))
+            Path(work, "a").write_text("a\n", encoding="utf-8")
+            Path(work, "new.md").write_text("see C:\\Users\\Someone\\x\n", encoding="utf-8")
+            self.assertEqual(decision(self.pre(
+                "Bash", {"command": "git add . && git commit -m add"}, cwd=work)), "deny")
+
+    def test_ask_only_after_mandatory_checks(self):  # Codex review, PR #34
+        body = {"body": "token ghp_" + "a" * 30}
+        self.assertEqual(decision(self.pre("mcp__github__create_release", {"body": "ok"})), "deny")
+        self.read_rules()
+        self.assertEqual(decision(self.pre("mcp__github__create_release", body)), "deny")
+        self.assertEqual(decision(self.pre("mcp__github__create_release", {"body": "ok"})), "ask")
+
     # --- stop
+    def test_stop_failed_create_does_not_count(self):  # Codex review, PR #34
+        run("prompt", {"session_id": self.sid, "prompt": "x"}, self.state)
+        entries = [self.user("報告"), self.tool("Bash"), self.result(),
+                   self.tool("mcp__Google_Drive__create_file"), self.result()]
+        self.assertEqual(self.stop(entries)["decision"], "block")
+
     def write_transcript(self, entries: list[dict]) -> str:
         path = Path(self.state) / "t.jsonl"
         path.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in entries), encoding="utf-8")
