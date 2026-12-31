@@ -1,0 +1,12 @@
+{
+  "_comment": "Repository-specific settings for ai_rules.py. Patterns are Python regular expressions matched against lines added to commits and against text sent to GitHub: Drive folder URLs and contact-folder names (never write them in public repositories), local paths and Windows user names. Links to individual Drive files are used as evidence in this repository's docs and are not blocked.",
+  "require_current_state": false,
+  "project_note": "このリポジトリの現在地は GitHub と docs/HANDOFF.md・docs/OPEN_ISSUES.md・docs/TEST_RECORD.md で確かめる（CLAUDE.md の『現在地の更新確認』）。",
+  "forbidden_patterns": [
+    "drive\\.google\\.com/drive/(u/\\d+/)?folders/",
+    "_(AI|Claude)連絡",
+    "/home/user/",
+    "/root/\\.claude/",
+    "[A-Za-z]:\\\\Users\\\\(?!YOUR_NAME)[^\\\\\\s]+"
+  ]
+}

@@ -16,6 +16,8 @@ DIST = ROOT / "dist"
 EXCLUDED_TOP_LEVEL = {
     ".git",
     ".github",
+    # Claude Code session hooks for the AI collaboration rules; tooling only.
+    ".claude",
     ".gitignore",
     "docs",
     "scripts",
