@@ -719,10 +719,11 @@ SHC案Aは本番未採用。固定ベースライン0.003/0.003と象限(6,6)/(5
 **背景（確定）**: Claude Code の各セッションが、Drive `00_共通運用` の共通ルール（現行は第7版正式版 `AI協働共通ルール_20261027-2038.md`）を読まずに作業を始め、予定時間を示さない・台帳で分かる情報を尋ねる・貼り付けられた和田さんの指示を承認として扱わない、などの違反を繰り返していた。また、旧 `CLAUDE.md` の「Claude Codeからclaude.aiへの伝達」はチャットへの提示とコピーを前提にしており、第7版1節（連絡は Drive に置く）と食い違っていた。
 
 **実施内容**:
-- `CLAUDE.md` 冒頭に「最優先：AI協働共通ルール（第7版）」節を追加し、伝達節を Drive の `MORIZON_AI連絡` を使う手順に修正した。
-- `.claude/settings.json`、`.claude/hooks/rules_hook.py`、`.claude/rules/common_rules.json` を追加した（SessionStart／UserPromptSubmit での手順注入、Drive 書き込みと破壊的 git 操作の機械検査）。
+- 仕組みの正本を `yo-1/ai-dev-policy` の `claude-code/` に置いた（全リポジトリ共通。和田さん指示 2027-01-01「共通の置き場へ移す」）。本リポジトリには `install.py --repo .` で複製を `.claude/ai-rules/` に導入し、`CLAUDE.md` 先頭で `@.claude/ai-rules/CLAUDE_COMMON.md` を読み込む。
+- 本リポジトリ固有の値は `.claude/ai-rules/project.json`（AI連絡フォルダ `MORIZON_AI連絡`、push 前検査 `scripts/static_check.py`）。
+- 伝達節を Drive の `MORIZON_AI連絡` を使う手順に修正した。
 - `.claude/` を ZIP 作成・static_check・qt6_autofixer の対象から除外した。
-- `scripts/test_claude_hooks.py`（20件）を追加した。
+- テストは ai-dev-policy 側の `claude-code/tests/test_ai_rules.py`（25件）。
 
 **適用試験（2027-01-01、Linux クラウドコンテナ、Claude Code 2.1.358）**:
 - 確定: `claude -p` で起動した新規セッションに、SessionStart の注入（フォルダID・現行ルール名）が届いた。
@@ -734,7 +735,8 @@ SHC案Aは本番未採用。固定ベースライン0.003/0.003と象限(6,6)/(5
 1. Drive 正本を hook から直接読む手段がない。SessionStart は「読め」と注入するだけで、実際に読んだかは機械的に確認できない。
 2. 完了報告の前に証跡があるかは、機械的に判定できない（注入による注意のみ）。
 3. 新規連絡ファイルの事前委任は未承認（`policy.drive_new_markdown_delegated=false`）。承認されるまでは、条件を満たす保存も確認（ask）になる。
-4. hooks は `run.sh` が python3／python／py の順で起動する（2027-01-01 対応）。Windows の Git Bash 上で実際に動くかは未確認。
-5. claude.ai の個人設定がローカル CLI の Claude Code に届くかは未確認。このリポジトリの外にある Claude Code セッションには、この仕組みは効かない。
+4. hooks は `run.sh` が python3／python／py の順で起動する。Windows の Git Bash 上で実際に動くかは未確認。
+5. claude.ai の個人設定がローカル CLI の Claude Code に届くかは未確認。install.py を実行していないリポジトリには、この仕組みは効かない（他リポジトリへの導入は未実施）。
 6. MORIZON の current-state は claude.ai Project の中にだけあり、Claude Code からは読めない（第1段階の正本化で要判断）。
-7. 正本が改版されたら、`common_rules.json` の文書名・ID を更新する必要がある。
+7. 正本が改版されたら、ai-dev-policy の `common_rules.json` の文書名・ID を更新し、各リポジトリへ再導入する。
+8. 移行時の注意（確定）: 実行中のセッションは、起動時の hooks 設定を保持し続ける。hooks の置き場所を変えると、そのセッションでは古いパスを呼んで Bash などが止まる。新しいセッションでは起きない。

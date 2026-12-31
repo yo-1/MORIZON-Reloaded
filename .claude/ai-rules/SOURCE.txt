@@ -1,0 +1,3 @@
+Installed from yo-1/ai-dev-policy claude-code/ai-rules
+source commit: 2d9c9c774aad1ba518f6d8ab664f2b6fc7c67e25 2026-12-31T16:34:44+00:00
+Do not edit these copies. Edit the source and re-run install.py.

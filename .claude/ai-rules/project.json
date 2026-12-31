@@ -1,0 +1,12 @@
+{
+  "drive_contact_folder": {
+    "name": "MORIZON_AI連絡",
+    "id": "1weDUyU_8e-nFnMkVcEcXD4YYTSV2k5ci"
+  },
+  "pre_push_checks": [
+    [
+      "{python}",
+      "scripts/static_check.py"
+    ]
+  ]
+}
