@@ -1,0 +1,31 @@
+{
+  "_comment": "Repository-specific settings for ai_rules.py. Patterns are Python regular expressions matched against lines added to commits and against text sent to GitHub: Drive folder URLs and contact-folder names (never write them in public repositories), local paths and Windows user names. Links to individual Drive files are used as evidence in this repository's docs and are not blocked. pre_push_checks: argv lists run before every git push ({python} = the hook's interpreter); start_documents and wording_rules are injected at session start and on each prompt (the wording rules come from the Drive document on word usage between AIs and the user).",
+  "require_current_state": false,
+  "project_note": "このリポジトリの現在地は GitHub と docs/HANDOFF.md・docs/OPEN_ISSUES.md・docs/TEST_RECORD.md で確かめる（CLAUDE.md の『現在地の更新確認』）。",
+  "forbidden_patterns": [
+    "drive\\.google\\.com/drive/(u/\\d+/)?folders/",
+    "_(AI|Claude)連絡",
+    "/home/user/",
+    "/root/\\.claude/",
+    "[A-Za-z]:\\\\Users\\\\(?!YOUR_NAME)[^\\\\\\s]+"
+  ],
+  "pre_push_checks": [
+    [
+      "{python}",
+      "scripts/static_check.py"
+    ]
+  ],
+  "start_documents": [
+    "00_はじめに",
+    "AI協働共通ルールの最新の正式版（案を除く）",
+    "INDEX_ハブ全体一覧 の最新版"
+  ],
+  "wording_rules": [
+    "完了／できた＝和田さんが作業を終えた。",
+    "承認／それでOK＝AIの提案を採用する。",
+    "了解／わかった＝説明を理解した（承認でも実行指示でもない）。",
+    "実行して＝AIに作業を実行してほしい。",
+    "次へ＝次の段階へ進めてほしい。",
+    "停止＝ただちに止めてほしい。"
+  ]
+}
