@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -327,6 +328,153 @@ class HookTests(unittest.TestCase):
         proc = subprocess.run([sys.executable, str(HOOK), "pre-tool"], input="not json",
                               capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual(proc.returncode, 0)
+
+
+class PortedFromPR33Tests(unittest.TestCase):
+    """Items A-E ported from PR #33 (approved 2027-01-01)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = self.tmp.name
+        self.sid = "test-session"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def read_rules(self, env_extra=None):
+        run("post-tool", {"session_id": self.sid,
+                          "tool_name": "mcp__Google_Drive__read_file_content",
+                          "tool_input": {"fileId": "x" * 30},
+                          "tool_response": {"title": "AI協働共通ルール_20261027-2038.md"}},
+            self.state, None, env_extra)
+
+    # --- A: launcher that finds python3, python or py (Windows Git Bash)
+    def launcher(self, event: str, bin_links: dict, payload: dict | None = None):
+        bindir = Path(tempfile.mkdtemp(prefix="bin-", dir=self.state))
+        for name, target in bin_links.items():
+            link = bindir / name
+            if isinstance(target, str) and target.startswith("#!"):
+                link.write_text(target, encoding="utf-8")
+                link.chmod(0o755)
+            else:
+                link.symlink_to(target)
+        env = dict(os.environ, PATH=str(bindir), AI_RULES_STATE_DIR=self.state,
+                   AI_RULES_DRIVE_PARENT_IDS=FOLDER,
+                   AI_RULES_LOCAL_CONFIG=os.path.join(self.state, "none.json"))
+        sh = shutil.which("sh")
+        return subprocess.run([sh, str(HOOK.parent / "run.sh"), event],
+                              input=json.dumps(payload or {"session_id": self.sid}),
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    def test_launcher_uses_python_when_python3_is_a_broken_stub(self):
+        # The Microsoft Store "python3" alias exists on PATH but does not run scripts.
+        proc = self.launcher("session-start", {
+            "dirname": shutil.which("dirname"),
+            "python3": "#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n",
+            "python": sys.executable,
+        })
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("AI協働共通ルール", json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    def test_launcher_uses_py_launcher(self):
+        proc = self.launcher("session-start", {"dirname": shutil.which("dirname"), "py": sys.executable})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("additionalContext", proc.stdout)
+
+    def test_launcher_without_python_blocks_only_tool_checks(self):
+        links = {"dirname": shutil.which("dirname")}
+        pre = self.launcher("pre-tool", links, {"session_id": self.sid, "tool_name": "Bash",
+                                                "tool_input": {"command": "git push"}})
+        self.assertEqual(pre.returncode, 2)  # blocks the tool: fail closed
+        self.assertIn("Python", pre.stderr)
+        for event in ("stop", "session-start", "prompt", "post-tool"):
+            with self.subTest(event=event):
+                # Never exit 2 here: a blocked Stop would loop forever.
+                self.assertEqual(self.launcher(event, links).returncode, 0)
+
+    def test_settings_call_the_launcher(self):
+        settings = json.loads((HOOK.parent.parent / "settings.json").read_text(encoding="utf-8"))
+        commands = [h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
+        self.assertTrue(commands)
+        for command in commands:
+            self.assertIn(".claude/hooks/run.sh", command)
+            self.assertTrue(command.startswith("sh "), command)
+
+    # --- B: plugin checks skip .claude
+    def test_plugin_checks_exclude_claude_dir(self):
+        import importlib.util
+        root = HOOK.parents[2]
+        for name, attr in (("static_check", "EXCLUDED_TOP_LEVEL"), ("qt6_autofixer", "EXCLUDED"),
+                           ("build_plugin_zip", "EXCLUDED_TOP_LEVEL")):
+            with self.subTest(script=name):
+                spec = importlib.util.spec_from_file_location(name, root / "scripts" / f"{name}.py")
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                self.assertIn(".claude", getattr(module, attr))
+
+    # --- C: checks before push
+    def push_repo(self, check_exit: int | None):
+        repo = Path(self.state, "repo")
+        subprocess.run(["git", "init", "-q", "-b", "feature", str(repo)], check=True)
+        if check_exit is not None:
+            (repo / "scripts").mkdir()
+            (repo / "scripts" / "check.py").write_text(
+                f"import sys\nprint('check output')\nsys.exit({check_exit})\n", encoding="utf-8")
+        config = json.loads((HOOK.parent / "ai_rules_config.json").read_text(encoding="utf-8"))
+        config["pre_push_checks"] = [["{python}", "scripts/check.py"]]
+        cfg = Path(self.state, "config.json")
+        cfg.write_text(json.dumps(config), encoding="utf-8")
+        return repo, {"AI_RULES_CONFIG": str(cfg)}
+
+    def push(self, repo, env, command="git push origin feature"):
+        self.read_rules(env)
+        return run("pre-tool", {"session_id": self.sid, "tool_name": "Bash",
+                                "tool_input": {"command": command}, "cwd": str(repo)},
+                   self.state, str(repo), env)
+
+    def test_push_denied_when_pre_push_check_fails(self):
+        repo, env = self.push_repo(1)
+        out = self.push(repo, env)
+        self.assertEqual(decision(out), "deny")
+        self.assertIn("scripts/check.py", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(decision(self.push(repo, env, f"git -C {repo} push -u origin feature")), "deny")
+
+    def test_push_allowed_when_pre_push_check_passes(self):
+        repo, env = self.push_repo(0)
+        self.assertIsNone(decision(self.push(repo, env)))
+
+    def test_pre_push_check_skipped_when_script_absent(self):
+        # e.g. pushing another repository that has no such script
+        repo, env = self.push_repo(None)
+        self.assertIsNone(decision(self.push(repo, env)))
+
+    def test_non_push_commands_do_not_run_checks(self):
+        repo, env = self.push_repo(1)
+        self.assertIsNone(decision(self.push(repo, env, "git status")))
+        self.assertIsNone(decision(self.push(repo, env, "echo git push is documented here")))
+
+    def test_repository_config_runs_static_check(self):
+        config = json.loads((HOOK.parent / "ai_rules_config.json").read_text(encoding="utf-8"))
+        self.assertIn(["{python}", "scripts/static_check.py"], config["pre_push_checks"])
+
+    # --- D: start documents and wording rules
+    def test_session_start_lists_start_documents(self):
+        out = run("session-start", {"session_id": self.sid, "source": "startup"}, self.state)
+        text = out["hookSpecificOutput"]["additionalContext"]
+        for word in ("00_はじめに", "INDEX_ハブ全体一覧", "AI協働共通ルール"):
+            self.assertIn(word, text)
+
+    def test_prompt_includes_wording_rules(self):
+        out = run("prompt", {"session_id": self.sid, "prompt": "了解"}, self.state)
+        text = out["hookSpecificOutput"]["additionalContext"]
+        for word in ("完了", "承認", "了解", "実行して", "次へ", "停止"):
+            self.assertIn(word, text)
+
+    # --- E: the record in OPEN_ISSUES
+    def test_open_issues_records_o39(self):
+        text = (HOOK.parents[2] / "docs" / "OPEN_ISSUES.md").read_text(encoding="utf-8")
+        self.assertIn("O-39", text)
+        self.assertIn("第4回", text)
 
 
 if __name__ == "__main__":

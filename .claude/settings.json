@@ -4,14 +4,14 @@
       {
         "matcher": "startup|resume|clear|compact",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py session-start", "timeout": 20}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" session-start", "timeout": 20}
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py prompt", "timeout": 20}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" prompt", "timeout": 20}
         ]
       }
     ],
@@ -19,7 +19,7 @@
       {
         "matcher": "^(Edit|Write|NotebookEdit|Bash|mcp__github__.*|mcp__(Google_Drive|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__.*)$",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py pre-tool", "timeout": 30}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" pre-tool", "timeout": 150}
         ]
       }
     ],
@@ -27,14 +27,14 @@
       {
         "matcher": "^mcp__(Google_Drive|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})__(read_file_content|download_file_content|create_file)$",
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py post-tool", "timeout": 20}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" post-tool", "timeout": 20}
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ai_rules.py stop", "timeout": 20}
+          {"type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.sh\" stop", "timeout": 20}
         ]
       }
     ]

@@ -14,7 +14,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED = {".git", ".github", "docs", "scripts", "prompts", "references", "original", "dist", "tests"}
+EXCLUDED = {".claude", ".git", ".github", "docs", "scripts", "prompts", "references", "original", "dist", "tests"}
 
 ENUMS = {
     "QMessageBox": {

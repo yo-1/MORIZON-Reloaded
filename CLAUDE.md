@@ -81,7 +81,9 @@ Claude Codeセッションが、claude.ai側のセッションへ伝えたい情
 
 `.claude/settings.json` の hooks が、上のうち機械的に判定できるものを検査する。設定の詳細と試験は `.claude/hooks/` を参照。
 
-- 起動時と各指示の受付時に、ルールの要点と現在時刻（JST）を伝える。
+- hooks は `.claude/hooks/run.sh` が、実際に動く Python（python3 → python → py の順）を探して起動する（Windows の Git Bash 向け）。Python が見つからないときは、ツールの検査だけを止める側に倒す。
+- 起動時と各指示の受付時に、ルールの要点と現在時刻（JST）を伝える。起動時には、00_共通運用 で確かめる文書（00_はじめに・共通ルールの正式版・台帳）を、指示の受付時には言葉の使い分け（完了・承認・了解・実行して・次へ・停止）を伝える。
+- push の前に `scripts/static_check.py` を実行し、失敗したら push を止める（`ai_rules_config.json` の `pre_push_checks`）。
 - このセッションで共通ルールの正式版を Drive から読んだ記録ができるまで、編集・コミット・push・GitHub への書き込み・Drive への保存を止める。
 - force push・rebase・`commit --amend`・main への直接 push・リモートのブランチ削除を止める。マージ・Release・タグの push は利用者の確認を求める。
 - コミットに追加される行と GitHub へ送る本文から、連絡フォルダの名前・フォルダの URL・ローカルのパス・Windows のユーザー名・秘密情報らしき文字列を検出したら止める（パターンは `ai_rules_config.json`）。
