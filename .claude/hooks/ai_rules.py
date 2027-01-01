@@ -475,9 +475,40 @@ def pre_tool(data: dict) -> None:
         ask(ask_reason)
 
 
+LOCAL_CONFIG_PATH = HOOK_DIR / "ai_rules.local.json"
+PARENT_ENV = "AI_RULES_DRIVE_PARENT_IDS"
+
+
+def allowed_parent_ids() -> set[str]:
+    """This project's contact-folder IDs, from outside version control.
+
+    The repository is public, so the real IDs must not be committed. They come
+    from the environment variable AI_RULES_DRIVE_PARENT_IDS (comma-separated)
+    or the git-ignored file ai_rules.local.json ({"drive_parent_ids": [...]}).
+    An empty result makes every Drive save fail closed.
+    """
+    ids = {s.strip() for s in os.environ.get(PARENT_ENV, "").split(",") if s.strip()}
+    local_path = Path(os.environ.get("AI_RULES_LOCAL_CONFIG") or LOCAL_CONFIG_PATH)
+    try:
+        local = json.loads(local_path.read_text(encoding="utf-8"))
+        ids |= {str(s).strip() for s in local.get("drive_parent_ids", []) if str(s).strip()}
+    except (OSError, ValueError, AttributeError):
+        pass
+    return ids
+
+
 def check_drive_create(tinput: dict) -> str | None:
-    if not tinput.get("parentId"):
+    parent = str(tinput.get("parentId") or "").strip()
+    if not parent:
         return "Drive への保存には親フォルダの ID の指定が必要です（共通ルール 2-3。マイドライブ直下へ保存しない）。"
+    allowed = allowed_parent_ids()
+    if not allowed:
+        return ("この事業の連絡フォルダの ID が設定されていないため、Drive への保存を止めます。"
+                f"環境変数 {PARENT_ENV} か、git 管理外の .claude/hooks/ai_rules.local.json に設定するよう、"
+                "利用者に依頼してください（公開リポジトリには ID を書かない）。保存できないことは「未保存」として報告します。")
+    if parent not in allowed:
+        return ("親フォルダがこの事業の連絡フォルダではありません。別の事業の連絡フォルダへの誤保存を防ぐため止めます。"
+                "この事業の連絡フォルダを確かめ、その ID を指定してください。")
     mime = str(tinput.get("contentMimeType") or tinput.get("mimeType") or "")
     if mime == "application/vnd.google-apps.folder":
         return None

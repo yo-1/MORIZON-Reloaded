@@ -8,3 +8,5 @@ test-output/
 *.log
 Thumbs.db
 .DS_Store
+# Local-only settings for the Claude Code hooks (Drive folder IDs; never commit).
+.claude/hooks/ai_rules.local.json

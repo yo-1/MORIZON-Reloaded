@@ -15,8 +15,16 @@ JST = dt.timezone(dt.timedelta(hours=9))
 FOLDER = "0" * 33  # placeholder parent ID shape; no real folder ID in tests
 
 
-def run(event: str, payload: dict, state_dir: str, cwd: str | None = None) -> dict | None:
-    env = dict(os.environ, AI_RULES_STATE_DIR=state_dir)
+OTHER_FOLDER = "1" * 33  # another project's contact folder (placeholder)
+
+
+def run(event: str, payload: dict, state_dir: str, cwd: str | None = None,
+        env_extra: dict | None = None) -> dict | None:
+    # By default the allowed parent is FOLDER and any real local config file
+    # is ignored, so tests never depend on the developer's machine.
+    env = dict(os.environ, AI_RULES_STATE_DIR=state_dir, AI_RULES_DRIVE_PARENT_IDS=FOLDER,
+               AI_RULES_LOCAL_CONFIG=os.path.join(state_dir, "no-local-config.json"))
+    env.update(env_extra or {})
     proc = subprocess.run([sys.executable, str(HOOK), event], input=json.dumps(payload),
                           capture_output=True, text=True, env=env, cwd=cwd, timeout=60)
     assert proc.returncode == 0, proc.stderr
@@ -123,6 +131,46 @@ class HookTests(unittest.TestCase):
         for tinput in bad:
             self.assertEqual(decision(self.pre(create, tinput)), "deny", tinput["title"])
         self.assertIsNone(decision(self.pre(create, {**good, "title": f"{stamp()}_current-state_proj.md"})))
+
+    def pre_env(self, tool, tinput, env_extra):
+        return run("pre-tool", {"session_id": self.sid, "tool_name": tool, "tool_input": tinput,
+                                "cwd": os.getcwd()}, self.state, None, env_extra)
+
+    def test_drive_parent_must_be_this_projects_folder(self):
+        # Requested in the PR #34 review (2027-01-01) after reports were saved
+        # to another project's contact folder.
+        self.read_rules()
+        good = {"parentId": FOLDER, "title": f"{stamp()}_code-to-ai_proj_件名.md",
+                "textContent": "本文", "contentMimeType": "text/markdown"}
+        uuid = "4271f9c6-7613-43e8-8667-41135e3ec19e"
+        for tool in ("mcp__Google_Drive__create_file", f"mcp__{uuid}__create_file"):
+            with self.subTest(tool=tool):
+                self.assertIsNone(decision(self.pre(tool, good)))
+                self.assertEqual(decision(self.pre(tool, {**good, "parentId": OTHER_FOLDER})), "deny")
+                self.assertEqual(decision(self.pre(tool, {**good, "parentId": ""})), "deny")
+                # Not configured at all: fail closed.
+                self.assertEqual(decision(self.pre_env(tool, good, {"AI_RULES_DRIVE_PARENT_IDS": ""})), "deny")
+                # Folder creation is checked too.
+                folder = {"parentId": OTHER_FOLDER, "title": "x",
+                          "contentMimeType": "application/vnd.google-apps.folder"}
+                self.assertEqual(decision(self.pre(tool, folder)), "deny")
+
+    def test_drive_parent_from_local_config_file(self):
+        self.read_rules()
+        local = Path(self.state) / "ai_rules.local.json"
+        local.write_text(json.dumps({"drive_parent_ids": [OTHER_FOLDER]}), encoding="utf-8")
+        env = {"AI_RULES_DRIVE_PARENT_IDS": "", "AI_RULES_LOCAL_CONFIG": str(local)}
+        good = {"parentId": OTHER_FOLDER, "title": f"{stamp()}_code-to-ai_proj_件名.md",
+                "textContent": "本文", "contentMimeType": "text/markdown"}
+        self.assertIsNone(decision(self.pre_env("mcp__Google_Drive__create_file", good, env)))
+        self.assertEqual(decision(self.pre_env("mcp__Google_Drive__create_file",
+                                               {**good, "parentId": FOLDER}, env)), "deny")
+
+    def test_local_config_is_git_ignored(self):
+        repo = Path(__file__).resolve().parents[2]
+        out = subprocess.run(["git", "check-ignore", "-q", ".claude/hooks/ai_rules.local.json"],
+                             cwd=repo, capture_output=True)
+        self.assertEqual(out.returncode, 0)
 
     # --- git history rules
     def test_git_rewrite_denied_even_after_rules(self):
